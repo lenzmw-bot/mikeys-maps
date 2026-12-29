@@ -28,7 +28,8 @@ jobs:
           COPERNICUSMARINE_SERVICE_USERNAME: ${{ secrets.COPERNICUSMARINE_SERVICE_USERNAME }}
           COPERNICUSMARINE_SERVICE_PASSWORD: ${{ secrets.COPERNICUSMARINE_SERVICE_PASSWORD }}
         run: |
-          if python -c "import numpy as np, time, sys; sys.exit(time.time() - np.load('currents/latest.npz')['time'][0] > 22 * 3600)"; then echo 'Current forecast is recent enough'
+          # a code change always fetches, so a broken sign-in shows at once
+          if [ "$GITHUB_EVENT_NAME" != push ] && python -c "import numpy as np, time, sys; sys.exit(time.time() - np.load('currents/latest.npz')['time'][0] > 22 * 3600)"; then echo 'Current forecast is recent enough'
           else timeout 400 python pipeline/currents.py || echo '::warning::Current forecast not updated, using the last one'; fi
       - run: bash scripts/refresh.sh
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
