@@ -1,0 +1,5 @@
+cache/
+history/
+currents/
+web/data/*.json
+__pycache__/

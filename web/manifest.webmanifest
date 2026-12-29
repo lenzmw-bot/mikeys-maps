@@ -1,0 +1,15 @@
+{
+ "name": "Mikey's Maps",
+ "short_name": "Mikey's Maps",
+ "start_url": "./",
+ "display": "standalone",
+ "background_color": "#0e232e",
+ "theme_color": "#0e232e",
+ "icons": [
+  {
+   "src": "icon.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}

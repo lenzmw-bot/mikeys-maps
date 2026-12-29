@@ -1,0 +1,84 @@
+{
+ "version": "1.3",
+ "date": "2026-12-30",
+ "status": "Marlin temperature, chlorophyll, sea height, held-break and warm-side parts checked against marlin tagging place-days off Northland, 2003 to 2012: warm water and low chlorophyll are the clear signals, breaks help a little, chlorophyll breaks and sea height slope showed nothing. Other weights are judgement.",
+ "units": {"sst": "degC", "chl": "mg/m3", "depth": "m, positive down", "ssh": "m (absolute dynamic topography, or sea level anomaly)", "current": "m/s", "gradients": "per km"},
+ "formula": "score = 100 * gate * (0.35 + 0.65 * features). gate = curve(sst)^e_sst * curve(chl)^e_chl * curve(depth)^e_depth. features = weighted mean of available feature signals, each 0 to 1.",
+ "feature_floor": 0.35,
+ "feature_floor_note": "A species can override this with its own feature_floor.",
+ "curve_note": "Each curve is a list of [x, y] points, linear between points and flat beyond the ends. chl curves are interpolated on log10(chl).",
+ "signals": {
+  "sst_front": {"smooth_sigma_km": 2.2, "ramp_c_per_km": [0.02, 0.07]},
+  "held_break": {"note": "The short-window persistence share, put through its ramp (0 to 1). 0.5 if unknown."},
+  "warm_side": {"window_km": 50, "ramp_c": [0, 1], "note": "How much warmer the water is than the median within the window."},
+  "chl_front": {"smooth_sigma_km": 4.5, "ramp_log10_per_km": [0.005, 0.03]},
+  "ssh_edge": {"ramp_m_per_km": [0.0005, 0.0025], "note": "Normalised slope of sea surface height. If FSLE or a convergence field is computed, use the larger of the two signals."},
+  "structure": {"note": "0 to 1. Open-water fish: closeness to the 200 m shelf break, canyons, banks and knolls: exp(-distance_km / 6). Kingfish: exp(-distance_km / 1.5) from charted reefs, pinnacles and islands in water under 200 m, times (0.6 + 0.4 * ramp(current, 0.1, 0.5)) where current is known."},
+  "upwelling": {"window_km": 50, "ramp_c": [0.3, 1.5], "note": "How much colder the water is than the median within the window. Within 60 km of the coast only."},
+  "bait": {"radius_km": 8, "note": "Highest baitfish score within the radius, divided by 100."}
+ },
+ "persistence": {
+  "applies_to": "sst_front",
+  "break_min_c_per_km": 0.045,
+  "same_place_km": 5,
+  "clear_day": "A day counts for a spot only if at least half the sea within 5 km was actually seen. Cloudy or gap-filled days are skipped, not counted as no break.",
+  "short_window_days": 7, "short_min_clear_days": 3, "short_ramp": [0.35, 0.9],
+  "long_window_days": 90, "long_min_clear_days": 20, "long_ramp": [0.35, 0.8],
+  "unknown_value": 0.5,
+  "formula": "front signal = newest front signal * (0.7 + 0.15 * short + 0.15 * long). short and long = share of clear days with a break within 5 km, put through the ramp.",
+  "rule": "Persistence only lifts a break that is in the newest clear image. Where the newest image is cloudy, draw the last known break as an outline with its date and do not score it.",
+  "labels": {"locked_in": {"min_break_days": 5, "min_share": 0.75}, "holding": {"min_break_days": 3, "min_share": 0.6}, "new_or_moving": "anything less, with at least 3 clear days", "unknown": "fewer than 3 clear days in 7"}
+ },
+"uplift": {
+  "use": "Display layer only. Not in the score.",
+  "formula": "w = -(u * d(depth)/dx + v * d(depth)/dy), in m/s, positive where the current runs towards shallower seabed. lift_m = min(rise of the feature above its surroundings, speed / 0.01).",
+  "depth_max_m": 300, "min_speed": 0.1, "min_w": 0.002,
+  "note": "0.01 per second is a typical summer layering strength, an assumption. Faster current or weaker layering lifts water further. The uplift side flips when the tide turns, so compute it per hour from total current (ocean plus tide)."
+ },
+ "species": {
+  "baitfish": {
+   "gate": {"chl": {"points": [[0.1, 0.15], [0.3, 0.7], [0.6, 1], [3, 1], [8, 0.6]], "exponent": 1}, "depth": {"points": [[5, 0.3], [15, 1], [150, 1], [300, 0.4], [1000, 0.2]], "exponent": 1}},
+   "features": {"chl_front": 0.35, "sst_front": 0.25, "upwelling": 0.2, "structure": 0.2},
+   "season": [0.9, 0.9, 0.9, 0.9, 0.8, 0.8, 0.8, 0.8, 1, 1, 1, 0.9]
+  },
+  "striped_marlin": {
+   "gate": {"sst": {"points": [[17, 0], [19, 0.35], [21, 1], [26, 1], [29, 0]], "exponent": 2}, "chl": {"points": [[0.1, 1], [0.2, 0.9], [0.3, 0.7], [0.6, 0.35], [1.5, 0.1]], "exponent": 1}, "depth": {"points": [[30, 0], [80, 0.8], [120, 1], [1500, 1], [2500, 0.8]], "exponent": 1}},
+   "feature_floor": 0.5,
+   "features": {"sst_front": 0.25, "held_break": 0.2, "warm_side": 0.25, "chl_front": 0.05, "ssh_edge": 0, "structure": 0.15, "bait": 0.1},
+   "season": [0.8, 1, 0.95, 0.75, 0.45, 0.15, 0.05, 0.05, 0.05, 0.05, 0.1, 0.35]
+  },
+  "skipjack": {
+   "gate": {"sst": {"points": [[16.5, 0], [18, 0.5], [19.5, 1], [23, 1], [28, 0.3]], "exponent": 1}, "chl": {"points": [[0.05, 0.6], [0.15, 1], [0.6, 1], [2, 0.4]], "exponent": 0.5}, "depth": {"points": [[20, 0], [60, 0.9], [100, 1], [1000, 1], [2500, 0.8]], "exponent": 1}},
+   "features": {"sst_front": 0.35, "chl_front": 0.3, "ssh_edge": 0.15, "structure": 0.1, "bait": 0.1},
+   "season": [1, 1, 1, 0.7, 0.35, 0.1, 0.05, 0.05, 0.05, 0.1, 0.2, 0.5]
+  },
+  "yellowfin": {
+   "gate": {"sst": {"points": [[18, 0], [20, 0.4], [22, 1], [28, 1], [31, 0.5]], "exponent": 2}, "chl": {"points": [[0.05, 1], [0.3, 1], [0.6, 0.5], [1.5, 0.15]], "exponent": 0.5}, "depth": {"points": [[50, 0], [120, 0.9], [200, 1], [2500, 1]], "exponent": 1}},
+   "feature_floor": 0.5,
+   "features": {"sst_front": 0.15, "held_break": 0.1, "warm_side": 0.15, "chl_front": 0.15, "ssh_edge": 0.15, "structure": 0.2, "bait": 0.1},
+   "season": [0.8, 1, 1, 0.7, 0.3, 0.1, 0.05, 0.05, 0.05, 0.05, 0.1, 0.4]
+  },
+  "albacore": {
+   "gate": {"sst": {"points": [[12, 0], [15, 0.8], [16, 1], [19.5, 1], [21, 0.5], [23, 0]], "exponent": 1}, "chl": {"points": [[0.05, 0.8], [0.15, 1], [0.5, 1], [1.5, 0.3]], "exponent": 0.5}, "depth": {"points": [[50, 0], [150, 0.8], [250, 1], [2500, 1]], "exponent": 1}},
+   "features": {"sst_front": 0.45, "chl_front": 0.3, "ssh_edge": 0.15, "structure": 0, "bait": 0.1},
+   "season": [1, 1, 1, 0.5, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.4, 0.8]
+  },
+  "kingfish": {
+   "gate": {"sst": {"points": [[11, 0], [15, 0.5], [18.5, 1], [22.5, 1], [26, 0.5], [29, 0]], "exponent": 0.5}, "depth": {"points": [[5, 0.6], [15, 1], [120, 1], [200, 0.5], [300, 0]], "exponent": 1}},
+   "features": {"structure": 0.55, "bait": 0.2, "sst_front": 0.15, "ssh_edge": 0.1},
+   "season": [1, 1, 1, 0.9, 0.8, 0.7, 0.6, 0.6, 0.6, 0.7, 0.8, 0.9]
+  }
+ },
+ "confidence": {
+  "formula": "Weighted mean over the inputs a species uses of 0.5^(age_days / half_life) * (0.6 if the pixel was gap-filled, else 1). Missing inputs count as 0. Weight = feature weight, with gate inputs given the weight in gate_weight. Show it beside the score; never multiply it in.",
+  "max_age_days": {"sst": 3, "chl": 4, "ssh": 10},
+  "max_age_note": "Older than this, pass the layer as missing. Use the newest pass; do not average several days to find fronts.",
+  "half_life_days": {"sst": 1, "chl": 2, "ssh": 7, "depth": 1000000},
+  "gate_weight": {"sst": 0.3, "chl": 0.15, "depth": 0.15},
+  "labels": {"high": 0.6, "medium": 0.35}
+ },
+ "spots": {"average_radius_km": 3, "min_separation_km": 8, "max_spots": 10, "min_score": 35},
+ "evidence": {
+  "striped_marlin.sst": "strong", "striped_marlin.chl": "strong", "striped_marlin.structure": "judgement", "skipjack.sst": "moderate", "yellowfin.sst": "judgement", "albacore.sst": "moderate", "kingfish.structure": "strong", "kingfish.sst": "strong", "baitfish.all": "judgement", "fronts.all": "moderate", "weights.all": "judgement"
+ }
+}

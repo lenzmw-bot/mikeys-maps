@@ -1,0 +1,59 @@
+name: Refresh the maps
+on:
+  schedule:
+    - cron: '23 */3 * * *'      # every 3 hours
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ['README.md', 'last-kept-alive.txt']
+permissions: {}
+concurrency: { group: refresh, cancel-in-progress: false }
+jobs:
+  build:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: '3.13', cache: pip }
+      - run: pip install -q -r requirements.txt
+      - name: Bring back the break history and the last current forecast
+        run: git fetch -q --depth 1 origin state && git archive FETCH_HEAD | tar x
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: { path: cache, key: 'passes-${{ github.run_id }}', restore-keys: 'passes-' }
+      - name: Hourly current and tide
+        env:
+          COPERNICUSMARINE_SERVICE_USERNAME: ${{ secrets.COPERNICUSMARINE_SERVICE_USERNAME }}
+          COPERNICUSMARINE_SERVICE_PASSWORD: ${{ secrets.COPERNICUSMARINE_SERVICE_PASSWORD }}
+        run: |
+          if python -c "import numpy as np, time, sys; sys.exit(time.time() - np.load('currents/latest.npz')['time'][0] > 22 * 3600)"; then echo 'Current forecast is recent enough'
+          else timeout 400 python pipeline/currents.py || echo '::warning::Current forecast not updated, using the last one'; fi
+      - run: bash scripts/refresh.sh
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: always()
+        with: { path: cache, key: 'passes-${{ github.run_id }}' }
+      - name: Keep the history, in a branch that never grows
+        run: |
+          find history -name '*.npz' | sort | head -n -120 | xargs -r rm
+          export GIT_INDEX_FILE=/tmp/state-index; git add -f history currents/latest.npz
+          export GIT_AUTHOR_NAME=refresh GIT_AUTHOR_EMAIL=actions@users.noreply.github.com GIT_COMMITTER_NAME=refresh GIT_COMMITTER_EMAIL=actions@users.noreply.github.com
+          git push -qf origin "$(git commit-tree "$(git write-tree)" -m 'History and current forecast')":refs/heads/state
+      - name: Once a month, a small commit so GitHub does not switch the schedule off
+        run: |
+          [ $(( $(date +%s) - $(git log -1 --format=%ct) )) -lt 2592000 ] && exit 0
+          date -u > last-kept-alive.txt; git add last-kept-alive.txt
+          git -c user.name=refresh -c user.email=actions@users.noreply.github.com commit -qm 'Keep the schedule running' && git push -q origin HEAD:main
+      - run: sed -i "s#__URL__#https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/#" web/index.html
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with: { path: web, retention-days: 1 }
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: '${{ steps.d.outputs.page_url }}' }
+    steps:
+      - id: d
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
