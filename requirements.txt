@@ -4,6 +4,6 @@ copernicusmarine==2.5.3
 fsspec==2026.9.0
 h5py==3.16.0
 numpy==2.5.3
-pillow==13.0.0.post1
+pillow==13.0.0
 scikit-image==0.26.0
 scipy==1.18.1
