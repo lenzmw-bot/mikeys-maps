@@ -111,10 +111,12 @@ def chl_days(days):
 SEEN = {}
 def filled(d, T):
     """NASA gap-free map on this day's own level, to show behind cloud. Never used for breaks or scores."""
-    p = f'{CACHE}/mur_{d:%Y%m%d}.npz'
-    if not os.path.exists(p): return None
-    z = load(p); m = to_grid(z['sst'].astype(float), z['lat'], z['lon']); m[LAND] = np.nan
-    return level(m, T)
+    if not np.isfinite(T).any(): return None
+    m = np.full(T.shape, np.nan)
+    for i in range(6):          # the newest day's map comes out a day or two late: use the last one, set to this day's level
+        p = f'{CACHE}/mur_{d - dt.timedelta(days=i):%Y%m%d}.npz'
+        if os.path.exists(p): z = load(p); m = to_grid(z['sst'].astype(float), z['lat'], z['lon']); m[LAND] = np.nan; m = level(m, T); break
+    m = np.where(np.isfinite(m), m, T); return m[tuple(distance_transform_edt(~np.isfinite(m), return_distances=False, return_indices=True))]          # harbours and the shore take the nearest water
 
 CUR = os.environ.get('CURRENTS', 'currents/latest.npz')
 def hourly_current(now):
@@ -206,7 +208,7 @@ def main():
     src = lambda d: sorted({(o['src'], o['t'].isoformat()[:16] + 'Z') for o in by[d] if o['fine'] and np.isfinite(o['a']).mean() > .01}, key=lambda q: q[1])
     sea = ~LAND; cov = lambda a: round(float(np.isfinite(a[sea]).mean()), 2); allt = lambda a: float(np.nanmax(a)) if np.isfinite(a).any() else np.nan
     meta = dict(built=now.isoformat()[:16] + 'Z', box=[W, S0, E, N], nx=NX, ny=NY, d=D, days=[dict(d=f'{d:%Y-%m-%d}', sst=cov(daily[d][0]), chl=cov(chl[d][0]) if d in chl else 0, last=iso(allt(daily[d][1])), chlt=iso(allt(chl[d][1])) if d in chl else None, src=src(d), chlsrc=SEEN.get(d, []), fill=fill[d] is not None) for d in days],
-        newest=dict(sst=iso(allt(SA)), chl=iso(allt(CA)), ssh=iso(gt.timestamp()), fill=None if fd is None else f'{fd:%Y-%m-%d}T09:00Z', sst24=round(float((sage[sea] < 1).mean()), 2), sst48=round(float((sage[sea] < 2).mean()), 2), sst72=round(float((sage[sea] < 3).mean()), 2), chl48=round(float((cage[sea] < 2).mean()), 2)), check={f'{a} {"night" if b else "day"}': dict(bias=q['bias'], noise=q['noise']) for (a, b), q in st.items() if q})
+        newest=dict(sst=iso(allt(SA)), chl=iso(allt(CA)), ssh=iso(gt.timestamp()), fill=next((f'{p[-12:-8]}-{p[-8:-6]}-{p[-6:-4]}T09:00Z' for p in sorted(glob.glob(CACHE + '/mur_*.npz'))[::-1]), None), sst24=round(float((sage[sea] < 1).mean()), 2), sst48=round(float((sage[sea] < 2).mean()), 2), sst72=round(float((sage[sea] < 3).mean()), 2), chl48=round(float((cage[sea] < 2).mean()), 2)), check={f'{a} {"night" if b else "day"}': dict(bias=q['bias'], noise=q['noise']) for (a, b), q in st.items() if q})
     hc = hourly_current(now); meta.update(tide=hc is not None, areas=AREAS, ck=CK, parts=[f'{i}_{j}' for i, j in PARTS if part(sea, i, j).mean() > .003]); save('spots', spots); st8 = 4
     for f in glob.glob(OUT + '/*_*_*.json'): os.remove(f)
     first = lambda sst, chl, fill: dict(sst=pack(coarse(sst.astype(float), 3), .02, 5), chl=None if chl is None else pack(coarse(chl, 3), .005, -3), fill=None if fill is None else pack(coarse(fill, 6), .05, 5))

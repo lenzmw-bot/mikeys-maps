@@ -21,7 +21,6 @@ h2{font-size:19px;line-height:1.2;margin:0;font-weight:700}h3{font-size:16.5px;m
 #sheet{padding:8px 12px 12px;display:flex;flex-direction:column;max-height:min(46dvh,430px)}#sheet.tall{max-height:calc(100dvh - 92px - var(--sb) - var(--stp))}
 #sh{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}#sx{border:0;min-width:46px;margin-right:-8px}#sb{overflow-y:auto;overscroll-behavior:contain;padding-bottom:2px}
 #layers{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}#layers button{font-weight:600;font-size:15px;padding:0 0 5px;overflow:hidden;line-height:1.2}#layers button::before{content:"";display:block;height:20px;margin-bottom:5px;background:var(--g)}
-#opts{display:flex;gap:7px;margin-top:10px}#opts button{flex:1;font-size:15px}
 #over{display:grid;grid-template-columns:1fr 1fr;gap:7px}#over button{display:flex;align-items:center;gap:8px;text-align:left;font-size:15px;line-height:1.15;padding:5px 9px}#over svg{flex:none;width:32px;height:22px;background:#a9d3ec;border-radius:4px}
 #days{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}#days button{line-height:1.15;font-size:15px;font-weight:600;padding:5px 3px}#days button:first-child{grid-column:1/-1}#days small{display:block;font-size:13px;font-weight:400;opacity:.8}
 [data-p=menu]{display:grid;gap:7px}[data-p=menu] button{text-align:left;font-weight:600;font-size:17px;padding:9px 13px}[data-p=menu] small{display:block;font-weight:400;font-size:14.5px;color:var(--mut)}
