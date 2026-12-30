@@ -46,7 +46,7 @@ jobs:
           [ $(( $(date +%s) - $(git log -1 --format=%ct) )) -lt 2592000 ] && exit 0
           date -u > last-kept-alive.txt; git add last-kept-alive.txt
           git -c user.name=refresh -c user.email=actions@users.noreply.github.com commit -qm 'Keep the schedule running' && git push -q origin HEAD:main
-      - run: sed -i "s#__URL__#https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/#" web/index.html
+      - run: sed -i "s#__URL__#https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/#g" web/index.html
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with: { path: web, retention-days: 1 }
   deploy:

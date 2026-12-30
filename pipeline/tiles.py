@@ -13,7 +13,7 @@ bounds = lambda L, x, y, n=8: (-R + x * n * 512 * 2 * R / (256 << L), R - (y + 1
 hit = lambda a, b: a[0] < b[2] and a[2] > b[0] and a[1] < b[3] and a[3] > b[1]
 BOX3857 = transform_bounds(4326, 3857, W, S, E, N)
 
-def sources(kinds):
+def sources(kinds, LZ=LZ):
     o = []
     for rank, k in enumerate(kinds):
         for f in sorted(glob.glob(f'{LZ}/{k}/**/*.tif*', recursive=True)):
@@ -53,11 +53,13 @@ def survey(a):
     for f, rank, res, fb in src:
         if not hit(fb, b) or px < res * .3: continue
         with rasterio.open(f) as d:
-            o = np.full((n, n), np.nan, 'f4'); reproject(rasterio.band(d, 1), o, dst_transform=T, dst_crs=3857, resampling=Resampling.average if px > 1.3 * res else Resampling.bilinear, dst_nodata=np.nan)
+            i0, j0 = max(int((T.f - fb[3]) / k) - 12, 0), max(int((fb[0] - T.c) / k) - 12, 0); i1, j1 = min(int((T.f - fb[1]) / k) + 12, n), min(int((fb[2] - T.c) / k) + 12, n)          # only where this survey lies
+            if i1 - i0 < 2 or j1 - j0 < 2: continue
+            o = np.full((i1 - i0, j1 - j0), np.nan, 'f4'); reproject(rasterio.band(d, 1), o, dst_transform=T * rasterio.Affine.translation(j0, i0), dst_crs=3857, resampling=Resampling.average if px > 1.3 * res else Resampling.bilinear, dst_nodata=np.nan)
         o[(o > (-.5 if '/inshore/' in f else 0)) | (o < -5000)] = np.nan; m = np.isfinite(o)
         if not m.any(): continue
         sg = max(1., res / px * .9); w = gaussian_filter(m.astype('f4'), sg); g = gaussian_filter(np.where(m, -o, 0), sg) / np.maximum(w, 1e-3); e = np.where(m, g, np.nan)
-        c = colour(np.where(m, g, 5), px, px, 6 if px > 12 else 4); sh[m] = c[m]; z[m] = e[m]
+        c = colour(np.where(m, g, 5), px, px, 6 if px > 12 else 4); w_ = slice(i0, i1), slice(j0, j1); sh[w_][m] = c[m]; z[w_][m] = e[m]
     a = np.isfinite(z); img = np.dstack([sh, a.astype('u1') * 255])[p:-p, p:-p]
     return save('s', L, x, y, img, 72)
 
@@ -68,7 +70,8 @@ if __name__ == '__main__':
         J = [(L, x, y, big + (mid if L > 11 else []) + (fine if L > 13 else [])) for L, s in ((9, big), (11, big), (13, big), (14, mid + fine)) for x, y in cells(L, s)]; fn = chart
     else:
         from seabed import SURV; src = sources(SURV); close = ('gbi', 'knights', 'west', 'boi', 'small', 'gmi', 'motiti'); of = lambda s: s[0].split(LZ)[1].strip('/').split('/')[0]; near = [s for s in src if of(s) in close]; wide = [s for s in src if s[2] <= 10 and of(s) not in close]          # the big surveys stop one level earlier, to keep the site small
-        J = [(L, x, y, src) for L, s in ((11, src), (13, src), (14, wide), (15, near)) for x, y in cells(L, s)]; fn = survey
+        light = sources(SURV, LZ + '13') if os.path.isdir(LZ + '13') else src          # the same surveys at 12 m, for the far-out levels
+        J = [(L, x, y, light if L < 14 else src) for L, s in ((11, src), (13, src), (14, wide), (15, near)) for x, y in cells(L, s)]; fn = survey
     pre = kind[0]
     for f in glob.glob(OUT + pre + '[0-9]*_*.json'): os.remove(f)
     print(len(J), 'cells', flush=True)

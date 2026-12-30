@@ -215,6 +215,21 @@ function setLayer(k) { st.layer = k; need(); raster(); fresh(); drawKey(); drawT
 { const box = $('hello'), rest = ['map', 'top', 'foot'].map(i => $(i)), seen = () => { try { return sessionStorage.getItem('northland-in'); } catch { return null; } };
   const lock = on => { box.hidden = !on; rest.forEach(e => { e.inert = on; }); $('top').hidden = $('foot').hidden = on; }; lock(!seen());
   $('enter').onclick = () => { lock(false); try { sessionStorage.setItem('northland-in', '1'); } catch {} }; }
+/* ---- install guide: the browser's own prompt where there is one, clear steps for everyone. The address with ?install opens it straight away ---- */
+{ const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), inApp = /FBAN|FBAV|FB_IAB|Instagram|Messenger|Snapchat|Line\/|; wv\)/.test(ua), g = $('ig'), b = $('inst'), msg = $('igs'), links = document.querySelectorAll('.ins'), url = location.origin + location.pathname;
+  const done = () => { b.hidden = true; links.forEach(l => { l.hidden = true; }); }, say = t => { msg.textContent = t; msg.hidden = false; }; let ask, from;
+  const openG = on => { g.hidden = !on; for (const i of ['map', 'top', 'foot', 'hello']) $(i).inert = on || (i !== 'hello' && !$('hello').hidden); if (on) { from = document.activeElement; $('igx').focus(); g.firstElementChild.scrollTop = 0; } else if (from) from.focus(); };
+  if (ios) $('igo').prepend(document.querySelector('[data-os=ios]')); $('iga').textContent = url.replace(/^https:\/\//, '').replace(/\/$/, '');
+  if (inApp) { const app = /Messenger|FB_IAB\/(MESSENGER|Orca)|orca/i.test(ua) ? 'Messenger' : /Instagram/.test(ua) ? 'Instagram' : /FBAN|FBAV/.test(ua) ? 'Facebook' : 'another app'; $('iab').hidden = false; $('igm').hidden = true;
+    $('igw').textContent = `You’ve opened this inside ${app}, which can’t install it. Open it in ${ios ? 'Safari' : 'Chrome'} first.`;
+    if (!ios) { $('igl').hidden = false; $('igl').href = `intent://${location.host}${location.pathname}?install#Intent;scheme=https;package=com.android.chrome;end`; }
+    $('igf').textContent = ios ? 'Tap the menu or the compass in the corner of this window, then Open in Safari or Open in browser. The steps below take it from there.' : `If nothing happens, tap the ⋮ or ••• menu at the top of this window, then Open in Chrome or Open in external browser. The steps below take it from there.`; for (const l of links) if (!l.querySelector('small')) l.textContent = 'How to install it'; }
+  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) done(); else if (new URLSearchParams(location.search).has('install')) { history.replaceState(null, '', location.pathname); openG(true); }
+  links.forEach(l => { l.onclick = () => openG(true); }); $('igx').onclick = () => openG(false); g.onkeydown = e => { if (e.key === 'Escape') openG(false); };
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; b.hidden = false; });
+  addEventListener('appinstalled', () => { done(); say('Installed. Look for the Mikey’s Maps icon with your other apps.'); });
+  b.onclick = async () => { if (!ask) return; const q = ask; ask = null; b.hidden = true; q.prompt(); if ((await q.userChoice).outcome !== 'accepted') say('Not installed. You can still do it with the steps below.'); };
+  $('igc').onclick = async () => { try { await navigator.clipboard.writeText(url); $('igc').textContent = 'Copied'; } catch { getSelection().selectAllChildren($('iga')); } }; }
 async function start() {
   M = await J('meta'); let N; [base, breaks, N] = await Promise.all([J('base', 't/'), J('breaks'), J('now')]); BOX = M.box;
   map = L.map('map', { zoomSnap: .25, minZoom: 6.5, maxZoom: 15, maxBounds: [[BOX[1], BOX[0]], [BOX[3], BOX[2]]], maxBoundsViscosity: 1, attributionControl: false });

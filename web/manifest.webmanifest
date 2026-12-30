@@ -1,15 +1,38 @@
 {
+ "id": "./",
  "name": "Mikey's Maps",
  "short_name": "Mikey's Maps",
+ "description": "Satellite sea temperature, chlorophyll and currents around the North Island, over marine charts. Not for navigation.",
  "start_url": "./",
+ "scope": "./",
  "display": "standalone",
  "background_color": "#0e232e",
  "theme_color": "#0e232e",
+ "lang": "en-NZ",
  "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "maskable"
+  },
   {
    "src": "icon.png",
    "sizes": "512x512",
-   "type": "image/png"
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
   }
  ]
 }

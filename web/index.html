@@ -2,8 +2,8 @@
 <html lang="en"><head><meta charset="utf-8"><title>Mikey's Maps</title>
 <meta name="description" content="Satellite sea temperature, chlorophyll and currents around the North Island, over marine charts and the seabed. Not to be used for navigational purposes.">
 <meta name="robots" content="noindex"><meta name="theme-color" content="#0e232e">
-<meta property="og:title" content="Mikey's Maps"><meta property="og:description" content="Satellite data for the sea around the North Island. Not to be used for navigational purposes."><meta property="og:image" content="__URL__preview.jpg"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="manifest.webmanifest">
+<meta property="og:title" content="Mikey's Maps"><meta property="og:description" content="Satellite data for the sea around the North Island. Not to be used for navigational purposes."><meta property="og:image" content="__URL__preview-ni.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Sea temperature around the North Island, from satellites"><meta property="og:url" content="__URL__"><meta property="og:site_name" content="Mikey's Maps"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-title" content="Mikey's Maps"><link rel="manifest" href="manifest.webmanifest">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="lib/leaflet.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&display=swap">
@@ -15,6 +15,32 @@
   <p><strong>Not to be used for navigational purposes.</strong></p>
   <p>Don’t fucking blame me if you don’t catch fish.</p>
   <button id="enter">Enter</button>
+  <button class="ins">How to install it on your phone</button>
+</div></section>
+<section id="ig" role="dialog" aria-modal="true" aria-labelledby="igt" hidden><div>
+  <button id="igx" aria-label="Close">✕</button>
+  <h2 id="igt">Put Mikey’s Maps on your phone</h2>
+  <p>It’s free, there’s no app store and nothing to sign in to. You get an icon like any other app, and it always opens with the newest maps.</p>
+  <div id="iab" hidden><p id="igw"></p><a id="igl" hidden>Open in Chrome</a><p id="igf"></p></div>
+  <button id="inst" hidden>Install now</button>
+  <p id="igs" role="status" hidden></p>
+  <div id="igo">
+  <section data-os="android"><h3>Android</h3><ol>
+    <li>Open this page in <b>Chrome</b>.</li>
+    <li>Tap the <b>⋮</b> menu, at the top right.</li>
+    <li>Tap <b>Install app</b>. On some phones it says <b>Add to Home screen</b>.</li>
+    <li>Tap <b>Install</b>.</li>
+    <li>Look for the Mikey’s Maps icon on your home screen, or with your other apps.</li></ol></section>
+  <section data-os="ios"><h3>iPhone</h3><ol>
+    <li>Open this page in <b>Safari</b>.</li>
+    <li>Tap the <b>Share</b> button, the square with an arrow pointing up. If you can’t see it, tap <b>•••</b> first.</li>
+    <li>Scroll down and tap <b>Add to Home Screen</b>.</li>
+    <li>If you see <b>Open as Web App</b>, leave it on.</li>
+    <li>Tap <b>Add</b>.</li></ol></section>
+  </div>
+  <div id="igm"><h3>Opened it from Messenger or Facebook?</h3>
+  <p>Those apps show pages in their own window, and you can’t install from there. Tap the menu in the corner of that window and choose to open it in Chrome, Safari or your browser. You can also copy this address into your browser.</p></div>
+  <p id="iga"></p><button id="igc">Copy the address</button>
 </div></section>
 <main id="map" aria-label="Sea chart of the North Island"></main>
 <div id="top"><button id="legend" aria-label="Colour scale. Opens the chart window"><span id="lt"><b id="lname">Loading</b><span id="lunit"></span><span id="when"></span></span><canvas id="ramp" width="512" height="1"></canvas><span id="ticks"></span></button><button id="sharp" aria-pressed="false">Sharpen</button></div>
@@ -27,7 +53,7 @@
       <div data-p="charts"><div id="layers" role="radiogroup" aria-label="Chart"></div><p id="lnote" class="s"></p><div id="opts"><button id="fill" aria-pressed="false">Fill cloud</button></div></div>
       <div data-p="over"><div id="over"></div></div>
       <div data-p="day"><div id="days" role="radiogroup" aria-label="Date"></div><p id="fresh" class="s">Loading the newest passes…</p></div>
-      <div data-p="menu"><button data-go="places">Go to a place<small>Jump along the coast</small></button><button data-go="spots">Likely spots<small>Ranked by fish. An indicator only</small></button><button data-go="guide">How to read the maps<small>Colours, lines and marks</small></button><button data-go="about">About the data<small>Where it comes from and how fresh it is</small></button></div>
+      <div data-p="menu"><button data-go="places">Go to a place<small>Jump along the coast</small></button><button data-go="spots">Likely spots<small>Ranked by fish. An indicator only</small></button><button data-go="guide">How to read the maps<small>Colours, lines and marks</small></button><button class="ins">Install it on your phone<small>Step by step, for Android and iPhone</small></button><button data-go="about">About the data<small>Where it comes from and how fresh it is</small></button></div>
       <div data-p="spots"><p class="s">An indicator only. Marlin was checked against 10 years of tagging records off Northland and the link is modest. Other fish are judgement.</p><label id="al">Area <select id="area"></select></label><div id="fish"></div><p id="season" class="s"></p><ol id="spots"></ol></div>
       <div data-p="places"><div id="places"></div></div>
       <div data-p="guide" id="guide"></div>
