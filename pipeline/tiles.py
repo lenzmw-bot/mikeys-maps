@@ -4,7 +4,7 @@ import glob, io, json, os, sys, base64, math, concurrent.futures as cf
 import numpy as np, rasterio
 from rasterio.warp import reproject, Resampling, transform_bounds
 from rasterio.transform import from_bounds
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import binary_closing, gaussian_filter
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import W, E, S, N
@@ -58,8 +58,9 @@ def survey(a):
             o = np.full((i1 - i0, j1 - j0), np.nan, 'f4'); reproject(rasterio.band(d, 1), o, dst_transform=T * rasterio.Affine.translation(j0, i0), dst_crs=3857, resampling=Resampling.average if px > 1.3 * res else Resampling.bilinear, dst_nodata=np.nan)
         o[(o > (-.5 if '/inshore/' in f else 0)) | (o < -5000)] = np.nan; m = np.isfinite(o)
         if not m.any(): continue
-        sg = max(1., res / px * .9); w = gaussian_filter(m.astype('f4'), sg); g = gaussian_filter(np.where(m, -o, 0), sg) / np.maximum(w, 1e-3); e = np.where(m, g, np.nan)
-        c = colour(np.where(m, g, 5), px, px, 6 if px > 12 else 4); w_ = slice(i0, i1), slice(j0, j1); sh[w_][m] = c[m]; z[w_][m] = e[m]
+        sg = max(1., res / px * .9); w = gaussian_filter(m.astype('f4'), sg); d0 = np.where(m, -o, 0); w2 = gaussian_filter(m.astype('f4'), 6); far = gaussian_filter(d0, 6) / np.maximum(w2, 1e-4)
+        g = np.where(w > .05, gaussian_filter(d0, sg) / np.maximum(w, 1e-3), np.where(w2 > .005, far, 5)); m = m | binary_closing(np.pad(m, 4), np.ones((7, 7), bool))[4:-4, 4:-4]          # sonar leaves pinholes: fill them, and light the edges from the real depth
+        c = colour(g, px, px, 6 if px > 12 else 4); w_ = slice(i0, i1), slice(j0, j1); sh[w_][m] = c[m]; z[w_][m] = g[m]
     a = np.isfinite(z); img = np.dstack([sh, a.astype('u1') * 255])[p:-p, p:-p]
     return save('s', L, x, y, img, 72)
 
@@ -73,7 +74,9 @@ if __name__ == '__main__':
         light = sources(SURV, LZ + '13') if os.path.isdir(LZ + '13') else src          # the same surveys at 12 m, for the far-out levels
         J = [(L, x, y, light if L < 14 else src) for L, s in ((11, src), (13, src), (14, wide), (15, near)) for x, y in cells(L, s)]; fn = survey
     pre = kind[0]
-    for f in glob.glob(OUT + pre + '[0-9]*_*.json'): os.remove(f)
+    if os.environ.get('ONLY'): J = [j for j in J if f'{j[0]}_{j[1]}_{j[2]}' in os.environ['ONLY'].split()]
+    else:
+        for f in glob.glob(OUT + pre + '[0-9]*_*.json'): os.remove(f)
     print(len(J), 'cells', flush=True)
     with cf.ProcessPoolExecutor(int(os.environ.get('JOBS', 4))) as x: r = [q for q in x.map(fn, J) if q]
     idx[kind] = sorted(q[0] for q in r); json.dump(idx, open(OUT + 'tiles.json', 'w'), separators=(',', ':')); d = {}
