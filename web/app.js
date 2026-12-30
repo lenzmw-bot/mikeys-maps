@@ -4,7 +4,7 @@ const J = (n, d = 'data/') => fetch(d + n + '.json', d === 'data/' ? { cache: 'n
 
 /* ---- colour scales: fixed, so a colour means the same thing every day ---- */
 const SCALES = {
-  sst: { name: 'Sea temperature', unit: '°C', lo: 16, hi: 24, ticks: [16, 17, 18, 19, 20, 21, 22, 23, 24], fmt: v => v.toFixed(1) + ' °C', note: 'Fixed scale. Water under 16 °C stays dark purple, so use Sharpen in the south. Hatching means cloud: nothing was seen there.',
+  sst: { name: 'Sea temperature', unit: '°C', lo: 16, hi: 23, ticks: [16, 17, 18, 19, 20, 21, 22, 23], fmt: v => v.toFixed(1) + ' °C', note: 'Fixed scale. Water under 16 °C stays dark purple and over 23 °C dark red. Sharpen fits the colours to what you’re looking at. Hatching means cloud: nothing was seen there.',
     stops: ['#3b1d6e', '#3a3fb5', '#2f7fd6', '#2bb7cf', '#35c18a', '#a4d63f', '#f7dc2f', '#f59a1f', '#e2421f', '#8a0f1c'] },
   chl: { name: 'Chlorophyll', unit: 'mg/m³', lo: -1.301, hi: .699, log: 1, ticks: [.05, .1, .2, .3, .6, 1, 5], fmt: v => (10 ** v).toFixed(10 ** v < 1 ? 2 : 1) + ' mg/m³', note: 'Fixed scale. Deep blue is clean ocean water, green starts near 0.3, yellow to brown is rich or dirty water.',
     stops: ['#0b1f5c', '#1450a8', '#22a0c8', '#4cc79a', '#a6dc5a', '#f2d43a', '#d8952a', '#8f5320', '#4a2a10'], at: [0, .15, .30, .39, .46, .54, .65, .82, 1] },
