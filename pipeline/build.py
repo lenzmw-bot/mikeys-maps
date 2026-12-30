@@ -144,7 +144,7 @@ def main():
     # S inside this function is the temperature map; S0 is the southern edge
     global LAND
     now = dt.datetime.now(dt.timezone.utc); LAND, depth, coast_km, break_km, reef_km = static_layers(); os.makedirs(OUT, exist_ok=True)
-    daily, by, ref6, st = run(now, LAND); days = sorted(daily)[-7:]
+    daily, by, ref6, st = run(now, LAND); days = [d for d in sorted(daily) if np.isfinite(daily[d][0]).sum() > .01 * (~LAND).sum()][-7:]          # a day that has only just begun waits for its first pass
     chl = chl_days([now.date() - dt.timedelta(days=i) for i in range(8)][::-1])
     # --- sea level and current
     gk = sorted(glob.glob(CACHE + '/imos_IMOS_OceanCurrent*'))[-1]; z = load(gk); gt = utc(re.search(r'HV_(\d{8})', gk)[1], '%Y%m%d')
