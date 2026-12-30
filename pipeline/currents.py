@@ -12,7 +12,7 @@ def main(out):
     if not cm.login(username=U, password=P, check_credentials_valid=True): sys.exit('Copernicus did not accept the sign-in.')
     now = dt.datetime.now(dt.timezone.utc).replace(minute=0, second=0, microsecond=0, tzinfo=None)
     d = cm.open_dataset(dataset_id=DATASET, username=U, password=P, variables=['uo', 'vo', 'utide', 'vtide', 'utotal', 'vtotal'],
-        minimum_longitude=170.8, maximum_longitude=176.8, minimum_latitude=-37.2, maximum_latitude=-33.0,
+        minimum_longitude=170.9, maximum_longitude=179.99, minimum_latitude=-42.3, maximum_latitude=-33.1,
         start_datetime=now - dt.timedelta(hours=12), end_datetime=now + dt.timedelta(hours=96)).load()
     d = d.squeeze(drop=True); r = {k: d[k].values.astype('f4') for k in ('uo', 'vo', 'utide', 'vtide', 'utotal', 'vtotal')}
     r.update(time=d.time.values.astype('datetime64[s]').astype('i8'), lat=d.latitude.values, lon=d.longitude.values)

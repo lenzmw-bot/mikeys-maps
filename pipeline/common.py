@@ -2,7 +2,8 @@
 import os, re, datetime as dt, urllib.request, urllib.parse
 import numpy as np
 
-W, E, S, N, D = 171.0, 176.6, -37.0, -33.2, 0.0075      # chart area, ~750 m cells
+W, E, S, N, D = 171.0, 180.0, -42.2, -33.2, 0.0075     # the whole North Island and the water around it, ~750 m cells
+MID = -37.7                                              # latitude used where one number has to stand for the whole chart
 LON = np.arange(W + D / 2, E, D)
 LAT = np.arange(N - D / 2, S, -D)                        # north first
 NY, NX = len(LAT), len(LON)

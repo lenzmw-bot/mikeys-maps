@@ -22,7 +22,7 @@ jobs:
       - name: Bring back the break history and the last current forecast
         run: git fetch -q --depth 1 origin state && git archive FETCH_HEAD | tar x
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with: { path: cache, key: 'passes-${{ github.run_id }}', restore-keys: 'passes-' }
+        with: { path: cache, key: 'passes-ni-${{ github.run_id }}', restore-keys: 'passes-ni-' }
       - name: Hourly current and tide
         env:
           COPERNICUSMARINE_SERVICE_USERNAME: ${{ secrets.COPERNICUSMARINE_SERVICE_USERNAME }}
@@ -34,7 +34,7 @@ jobs:
       - run: bash scripts/refresh.sh
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: always()
-        with: { path: cache, key: 'passes-${{ github.run_id }}' }
+        with: { path: cache, key: 'passes-ni-${{ github.run_id }}' }
       - name: Keep the history, in a branch that never grows
         run: |
           find history -name '*.npz' | sort | head -n -120 | xargs -r rm

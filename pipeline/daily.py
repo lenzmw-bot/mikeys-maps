@@ -1,13 +1,19 @@
 """Merge every overpass into one temperature map per UTC day (1 pm to 1 pm NZ summer time), and keep them as history."""
 import glob, re, os, multiprocessing as mp, datetime as dt
 import numpy as np
-from scipy.ndimage import gaussian_filter, median_filter, binary_erosion, binary_dilation
+from scipy.ndimage import distance_transform_edt, zoom as ndi_zoom, gaussian_filter, median_filter, binary_erosion, binary_dilation
 from common import *
 from sst import official, imos_grid, load, nanstd3
 HISTORY = os.environ.get('HISTORY', 'history')
 
 def gsmooth(a, s):
-    m = np.isfinite(a); w = gaussian_filter(m.astype(float), s); return np.where(w > 1e-3, gaussian_filter(np.where(m, a, 0.), s) / np.maximum(w, 1e-3), np.nan)
+    """Gaussian smooth that ignores gaps. Broad ones are done on 4-cell blocks, which gives the same answer far faster."""
+    m = np.isfinite(a); v = np.where(m, a, 0.).astype('f4'); m = m.astype('f4')
+    if s < 12 or a.shape[0] % 4 or a.shape[1] % 4: w = gaussian_filter(m, s); return np.where(w > 1e-3, gaussian_filter(v, s) / np.maximum(w, 1e-3), np.nan)
+    k = lambda q: gaussian_filter(q.reshape(q.shape[0] // 4, 4, -1, 4).mean((1, 3)), s / 4); w = k(m); r = np.where(w > 1e-3, k(v) / np.maximum(w, 1e-3), np.nan)
+    f = distance_transform_edt(np.isnan(r), return_distances=False, return_indices=True) if np.isnan(r).any() else None; q = r if f is None else r[tuple(f)]
+    up = lambda q: ndi_zoom(np.pad(q, 1, 'edge'), 4, order=1, grid_mode=True, mode='nearest')[4:-4, 4:-4]
+    return np.where(up((w > 1e-3).astype('f4')) > .5, up(q), np.nan)
 
 def level(a, b, sig=40):
     """Shift a onto b's level with a broad offset, so joins do not look like temperature breaks."""
@@ -61,9 +67,9 @@ def day_map(obs, ref6):
 
 def front(T, sigma_km=2.2):
     """Temperature change per km, measured only inside truly seen water."""
-    from scoring import gradient
     g = np.full(T.shape, np.nan, 'f4'); ok = np.isfinite(T)
-    g[:] = gradient(T, D * 111.2 * np.sqrt(np.cos(np.radians(35.1))), sigma_km)   # mean cell size
+    from scoring import smooth
+    gy, gx = np.gradient(smooth(T, sigma_km / (D * 111.2 * np.cos(np.radians(MID)) ** .5))); g[:] = np.hypot(gx / (D * 111.32 * np.cos(np.radians(LAT)))[:, None], gy / (D * 111.))
     core = binary_erosion(ok, iterations=3, border_value=1); g[~core] = np.nan
     return g
 
@@ -87,7 +93,10 @@ def run(now, land, log=print):
         np.savez_compressed(f'{HISTORY}/{d:%Y%m%d}.npz', sst=np.where(np.isfinite(T), np.round(T * 100), -9999).astype('i2'), src=np.array('merged'))
     for p in glob.glob(CACHE + '/imos_*1d_night*'):    # older days come from the official 2 km night product
         d = re.search(r'imos_(\d{8})', p)[1]; q = f'{HISTORY}/{d}.npz'
-        if os.path.exists(q) or utc(d, '%Y%m%d').date() in by: continue
+        if utc(d, '%Y%m%d').date() in by: continue
+        if os.path.exists(q):
+            with np.load(q) as h:
+                if h['sst'].shape == (NY, NX): continue          # else it is from the time the map covered Northland only
         T = imos_grid(p, 4); np.savez_compressed(q, sst=np.where(np.isfinite(T), np.round(T * 100), -9999).astype('i2'), src=np.array('imos'))
     return out, by, ref6, st
 

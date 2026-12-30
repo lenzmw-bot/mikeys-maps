@@ -27,7 +27,7 @@ def tile(layer, day, r, c):
     return o
 def chl(name, day):
     """log10 mg/m3 on a 0.0088 degree grid, north first."""
-    r0, c0 = 27, 78; q = [[tile(LAYERS[name], day, r, c) for c in (c0, c0 + 1)] for r in (r0, r0 + 1)]; a = np.block(q)
-    la = 90 - r0 * 4.5 - (np.arange(1024) + .5) * R; lo = -180 + c0 * 4.5 + (np.arange(1024) + .5) * R
+    r0, c0 = 27, 78; q = [[tile(LAYERS[name], day, r, c) for c in (c0, c0 + 1)] for r in (r0, r0 + 1, r0 + 2)]; a = np.block(q)
+    la = 90 - r0 * 4.5 - (np.arange(1536) + .5) * R; lo = -180 + c0 * 4.5 + (np.arange(1024) + .5) * R
     i = np.where((la > S - .1) & (la < N + .1))[0]; j = np.where((lo > W - .1) & (lo < E + .1))[0]
     return dict(chl=a[np.ix_(i, j)].astype('f4'), lat=la[i], lon=lo[j])

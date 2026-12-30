@@ -67,8 +67,8 @@ def passes(sat, day):
         v = u + 2 * np.pi * m / PERIOD
         la = np.degrees(np.arcsin(np.sin(inc) * np.sin(v)))
         lo = lon + (node(v) - node(u)) - m * 360 / 1436.07 - m * -0.9856 / 1440
-        off = (lo - 173.8 + 180) % 360 - 180
-        if abs(la + 35.1) < 5.2 and abs(off) < 17: near.append(k)
+        off = (lo - (W + E) / 2 + 180) % 360 - 180
+        if abs(la - (S + N) / 2) < 7.8 and abs(off) < 19: near.append(k)
     return near
 
 # ---- GOES-18 official hourly sea temperature (seen from the east, on file ~3 minutes after the hour) ----
@@ -113,7 +113,7 @@ def mur(day):
     """NASA MUR: 1 km gap-free temperature for 09:00 UTC. Microwave readings see through cloud, at about 25 km."""
     def f():
         from scipy.io import netcdf_file
-        b = get(f'{ERD}jplMURSST41.nc?analysed_sst%5B({day}T09:00:00Z)%5D%5B({S - .1:.2f}):1:({N + .1:.2f})%5D%5B({W - .1:.2f}):1:({E + .1:.2f})%5D')
+        b = get(f'{ERD}jplMURSST41.nc?analysed_sst%5B({day}T09:00:00Z)%5D%5B({S - .1:.2f}):1:({N + .1:.2f})%5D%5B({W - .1:.2f}):1:({min(E + .1, 179.99):.2f})%5D')
         f = netcdf_file(io.BytesIO(b), mmap=False).variables; a = np.array(f['analysed_sst'][:][0], 'f4'); a[(a < 5) | (a > 40)] = np.nan
         return dict(sst=a, lat=np.array(f['latitude'][:], float), lon=np.array(f['longitude'][:], float))
     return cached('mur_' + day.replace('-', ''), f)
@@ -150,7 +150,7 @@ def l2p(sat, t):
             def v(k): d = g[k]; a = d[0].astype('f4'); a[a == np.ravel(d.attrs['_FillValue'])[0]] = np.nan; return a * np.ravel(d.attrs.get('scale_factor', 1))[0] + np.ravel(d.attrs.get('add_offset', 0))[0]
             s = v('sea_surface_temperature') - np.nan_to_num(v('sses_bias')); q = v('quality_level'); za = v('satellite_zenith_angle')
         s = s - 273.15 if np.nanmedian(s) > 200 else s; ok = m & np.isfinite(s) & (q >= 5)
-        c = np.cos(np.radians(35)); gy, gx = np.meshgrid(LAT, LON, indexing='ij')
+        c = np.cos(np.radians(MID)); gy, gx = np.meshgrid(LAT, LON, indexing='ij')
         if ok.sum() < 200: return dict(sst=z, ql=z, sec=z)
         # nearest reading of any kind first, so clear pixels never spread over cloud
         d, i = cKDTree(np.c_[la[m], lo[m] * c]).query(np.c_[gy.ravel(), gx.ravel() * c], distance_upper_bound=.013); hit = np.isfinite(d); i = np.where(hit, i, 0)
@@ -159,14 +159,14 @@ def l2p(sat, t):
     return cached(f'l2p_{sat}_{t:%Y%m%d%H%M}', f)
 
 def metop_keys(sat, day):
-    """Metop-B and C cross Northland about 9 to 12 in the morning and at night, NZ summer time."""
+    """Metop-B and C cross the North Island about 9 to 12 in the morning and at night, NZ summer time."""
     u = f'{L2[sat][0]}/l3u/{day:%Y/%j}/'
     try: x = get(u, 2).decode()
     except Exception: return []
     return [u + k for k in sorted(set(re.findall(r'href="(\d{14}-STAR-L3U[^"]+\.nc)"', x))) if '08' <= k[8:10] <= '11' or k[8:10] >= '20']
 
 def metop(sat, url):
-    """Look in the small 2 km file first; fetch the 1 km swath only if the pass saw Northland."""
+    """Look in the small 2 km file first; fetch the 1 km swath only if the pass saw our water."""
     t = url.split('/')[-1][:12]
     def f():
         if (cut(url, 'quality_level')['quality_level'] >= 5).mean() < .01: return dict(sst=np.zeros(0, 'f4'))

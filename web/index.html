@@ -1,22 +1,22 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Mikey's Maps</title>
-<meta name="description" content="Satellite sea temperature, chlorophyll and currents off Northland, over marine charts and the seabed. Not to be used for navigational purposes.">
+<meta name="description" content="Satellite sea temperature, chlorophyll and currents around the North Island, over marine charts and the seabed. Not to be used for navigational purposes.">
 <meta name="robots" content="noindex"><meta name="theme-color" content="#0e232e">
-<meta property="og:title" content="Mikey's Maps"><meta property="og:description" content="Satellite data for the sea off Northland. Not to be used for navigational purposes."><meta property="og:image" content="__URL__preview.jpg"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:title" content="Mikey's Maps"><meta property="og:description" content="Satellite data for the sea around the North Island. Not to be used for navigational purposes."><meta property="og:image" content="__URL__preview.jpg"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="manifest.webmanifest">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="lib/leaflet.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css"></head><body>
+<link rel="stylesheet" href="style.css?v=2"></head><body>
 <section id="hello" aria-labelledby="ht1"><div>
   <h1 id="ht1">Mikey’s Maps</h1>
-  <p>Satellite data for the sea off Northland: water temperature, chlorophyll and currents, pulled together with marine charts and the seabed.</p>
+  <p>Satellite data for the sea around the North Island: water temperature, chlorophyll and currents, pulled together with marine charts and the seabed.</p>
   <p id="hnew"></p>
   <p><strong>Not to be used for navigational purposes.</strong></p>
   <p>Don’t fucking blame me if you don’t catch fish.</p>
   <button id="enter">Enter</button>
 </div></section>
-<main id="map" aria-label="Sea chart of Northland"></main>
+<main id="map" aria-label="Sea chart of the North Island"></main>
 <div id="top"><button id="legend" aria-label="Colour scale. Opens the chart window"><span id="lt"><b id="lname">Loading</b><span id="lunit"></span><span id="when"></span></span><canvas id="ramp" width="512" height="1"></canvas><span id="ticks"></span></button><button id="sharp" aria-pressed="false">Sharpen</button></div>
 <div id="foot">
   <output id="read" hidden></output>
@@ -27,8 +27,9 @@
       <div data-p="charts"><div id="layers" role="radiogroup" aria-label="Chart"></div><p id="lnote" class="s"></p><div id="opts"><button id="fill" aria-pressed="false">Fill cloud</button></div></div>
       <div data-p="over"><div id="over"></div></div>
       <div data-p="day"><div id="days" role="radiogroup" aria-label="Date"></div><p id="fresh" class="s">Loading the newest passes…</p></div>
-      <div data-p="menu"><button data-go="spots">Likely spots<small>Ranked by fish. An indicator only</small></button><button data-go="guide">How to read the maps<small>Colours, lines and marks</small></button><button data-go="about">About the data<small>Where it comes from and how fresh it is</small></button></div>
-      <div data-p="spots"><p class="s">An indicator only. Marlin was checked against 10 years of tagging records and the link is modest. Other fish are judgement.</p><div id="fish"></div><p id="season" class="s"></p><ol id="spots"></ol></div>
+      <div data-p="menu"><button data-go="places">Go to a place<small>Jump along the coast</small></button><button data-go="spots">Likely spots<small>Ranked by fish. An indicator only</small></button><button data-go="guide">How to read the maps<small>Colours, lines and marks</small></button><button data-go="about">About the data<small>Where it comes from and how fresh it is</small></button></div>
+      <div data-p="spots"><p class="s">An indicator only. Marlin was checked against 10 years of tagging records off Northland and the link is modest. Other fish are judgement.</p><label id="al">Area <select id="area"></select></label><div id="fish"></div><p id="season" class="s"></p><ol id="spots"></ol></div>
+      <div data-p="places"><div id="places"></div></div>
       <div data-p="guide" id="guide"></div>
       <div data-p="about"><div id="about"></div></div>
     </div>
@@ -36,4 +37,4 @@
   <nav id="dock" aria-label="Windows"><button data-go="charts"><i id="dsw"></i><span>Charts</span></button><button data-go="over"><i class="ic ov"></i><span>Overlays</span></button><button data-go="day"><i class="ic dy"></i><span id="dday">Newest</span></button><button data-go="menu"><i class="ic mn"></i><span>Menu</span></button></nav>
 </div>
 <script src="lib/leaflet.js"></script>
-<script src="app.js"></script></body></html>
+<script src="app.js?v=2"></script></body></html>

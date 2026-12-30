@@ -9,7 +9,7 @@ from sst import load
 import scoring as sc
 
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.environ.get('OUT', 'web/data')
-DX, DY = D * 111.32 * np.cos(np.radians(35.1)), D * 111.0; RES = float(np.sqrt(DX * DY))
+DX, DY = D * 111.32 * np.cos(np.radians(MID)), D * 111.0; RES = float(np.sqrt(DX * DY))
 BREAK, STRONG = .055, .10                     # degC per km on these maps (NOAA swaths are smoother than the raw bands used before)
 NZ = dt.timezone(dt.timedelta(hours=13))      # display only; the page re-formats in Pacific/Auckland
 P = json.load(open(HERE + '/scoring_params.json'))
@@ -25,6 +25,12 @@ def pack(a, scale, off=0):
 
 def save(name, o):
     os.makedirs(OUT, exist_ok=True); json.dump(o, open(f'{OUT}/{name}.json', 'w'), separators=(',', ':'), default=float)
+
+CK = 300; PARTS = [(i, j) for i in range(NY // CK) for j in range(NX // CK)]     # the page fetches full detail in squares of 2.25 degrees
+def part(a, i, j, k=1): n = CK // k; return a[i * n:(i + 1) * n, j * n:(j + 1) * n]
+def coarse(a, k):
+    """Block averages for the first quick look and for when the whole island is in view."""
+    b = a.reshape(a.shape[0] // k, k, a.shape[1] // k, k); ok = np.isfinite(b); n = ok.sum((1, 3)); return np.where(n >= k * k / 3, np.where(ok, b, 0).sum((1, 3)) / np.maximum(n, 1), np.nan)
 
 def ll(i, j): return [round(float(W + (j + .5) * D), 4), round(float(N - (i + .5) * D), 4)]
 
@@ -56,15 +62,21 @@ def smooth_line(p):
     a = np.array(p, float); k = np.ones(5) / 5; q = np.pad(a, ((2, 2), (0, 0)), 'edge'); a2 = np.stack([np.convolve(q[:, i], k, 'valid') for i in (0, 1)], 1); a2[0], a2[-1] = a[0], a[-1]
     return np.r_[a2[:-1:2], a2[-1:]]
 
-PLACES = [('Cape Reinga', -34.42, 172.68), ('North Cape', -34.41, 173.05), ('the Three Kings', -34.16, 172.14), ('Houhora', -34.82, 173.16), ('Cape Karikari', -34.78, 173.41), ('Whangaroa', -35.0, 173.76), ('the Cavalli Islands', -34.98, 173.95), ('Cape Brett', -35.17, 174.33), ('Tutukaka', -35.61, 174.54), ('the Poor Knights', -35.47, 174.74), ('the Mokohinau Islands', -35.91, 175.12), ('Great Barrier Island', -36.2, 175.42), ('Bream Head', -35.85, 174.58), ('Ahipara', -35.17, 173.13), ('Hokianga Heads', -35.54, 173.36), ('Kaipara Heads', -36.4, 174.1), ('Cape Colville', -36.47, 175.35)]
+PLACES = [('Cape Reinga', -34.42, 172.68), ('North Cape', -34.41, 173.05), ('the Three Kings', -34.16, 172.14), ('Houhora', -34.82, 173.16), ('Cape Karikari', -34.78, 173.41), ('Whangaroa', -35.0, 173.76), ('the Cavalli Islands', -34.98, 173.95), ('Cape Brett', -35.17, 174.33), ('Tutukaka', -35.61, 174.54), ('the Poor Knights', -35.47, 174.74), ('the Mokohinau Islands', -35.91, 175.12), ('Great Barrier Island', -36.2, 175.42), ('Bream Head', -35.85, 174.58), ('Ahipara', -35.17, 173.13), ('Hokianga Heads', -35.54, 173.36), ('Kaipara Heads', -36.4, 174.1), ('Cape Colville', -36.47, 175.35),
+    ('the Mercury Islands', -36.62, 175.9), ('Whitianga', -36.8, 175.78), ('the Alderman Islands', -36.97, 176.08), ('Tauranga', -37.62, 176.2), ('Mayor Island', -37.29, 176.25), ('Mōtītī Island', -37.63, 176.42), ('Whakatāne', -37.93, 177.01), ('Whakaari / White Island', -37.52, 177.18), ('Waihau Bay', -37.67, 177.92), ('Cape Runaway', -37.53, 177.98), ('East Cape', -37.69, 178.56), ('Tolaga Bay', -38.38, 178.36), ('Gisborne', -38.71, 178.02), ('Māhia Peninsula', -39.27, 177.87), ('Napier', -39.47, 176.94), ('Cape Kidnappers', -39.64, 177.1), ('Castlepoint', -40.9, 176.24), ('Cape Palliser', -41.61, 175.29), ('Wellington Heads', -41.37, 174.83), ('Kāpiti Island', -40.85, 174.9), ('Whanganui', -39.96, 174.97), ('Cape Egmont', -39.28, 173.74), ('New Plymouth', -39.03, 174.05), ('Kāwhia', -38.08, 174.76), ('Raglan', -37.8, 174.81), ('Manukau Heads', -37.05, 174.5), ('Stephens Island', -40.67, 174.0), ('Farewell Spit', -40.55, 173.05)]
+AREAS = ['Northland', 'Hauraki Gulf and Coromandel', 'Bay of Plenty to East Cape', 'Gisborne and Hawke’s Bay', 'Wairarapa and Cook Strait', 'Waikato and Taranaki']
+def area(la, lo):
+    """Number of the fishing area each place falls in, so every coast gets its own list of spots."""
+    return np.select([la > -36.3, (la > -37.3) & (lo > 174.6) & (lo < 176.3), (la > -38.) & (lo > 175.7), (la > -40.1) & (lo > 176.2), (la < -40.1)], [0, 1, 2, 3, 4], 5)
+
 def where(la, lo):
-    d = [(np.hypot((la - a) * 111, (lo - b) * 91), n, la - a, (lo - b) * .82) for n, a, b in PLACES]; k, n, y, x = min(d)
+    d = [(np.hypot((la - a) * 111, (lo - b) * 88), n, la - a, (lo - b) * .79) for n, a, b in PLACES]; k, n, y, x = min(d)
     c = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][int(np.round(np.degrees(np.arctan2(x, y)) / 45)) % 8]
     return f'At {n}' if k < 3 else f'{k / 1.852:.0f} nm {c} of {n}'
 
 def static_layers():
     land = np.load(HERE + '/static.npz')['land']; depth = np.load(HERE + '/depth.npz')['depth'].astype(float)      # rebuilt from LINZ soundings and contours by chart.py
-    coast = json.load(open(HERE + '/coast.json')); km = distance_transform_edt(~land, sampling=(DY, DX)); ch = json.load(open(HERE + '/chart.json')); ch.pop('contours'); cont, lim = json.load(open(HERE + '/lines.json')), ch.pop('limit')      # lines.json and depth.npz come from seabed.py
+    km = distance_transform_edt(~land, sampling=(DY, DX)); ch = json.load(open(HERE + '/chart.json'))
     sm = np.where(land, 0, np.nan_to_num(depth)); edge = binary_dilation(sm >= 200) & (sm < 200) & ~land
     big = zoom(median_filter(sm[::6, ::6], 9), 6, order=1)[:NY, :NX]; big = np.pad(big, ((0, NY - big.shape[0]), (0, NX - big.shape[1])), 'edge')
     bank = (big - sm > 200) & (sm < 700) & (km > 12)
@@ -72,7 +84,7 @@ def static_layers():
     lab, n = label(land); size = np.bincount(lab.ravel()); isl = land & (size[lab] < 400)      # small islands and rocks stand in for charted reefs
     for x, y in ch['rocks']: isl[min(int((N - y) / D), NY - 1), min(int((x - W) / D), NX - 1)] = True      # charted rocks
     reef_km = distance_transform_edt(~isl, sampling=(DY, DX))
-    return land, depth, coast, km, cont, lim, break_km, reef_km, ch
+    return land, depth, km, break_km, reef_km
 
 def chl_days(days):
     out = {}
@@ -106,7 +118,7 @@ def filled(d, T):
 
 CUR = os.environ.get('CURRENTS', 'currents/latest.npz')
 def hourly_current(now):
-    """Copernicus hourly total current and tide, 6 h back to 78 h ahead, frames stacked down the grid (north first)."""
+    """Copernicus hourly total current and tide, 6 h back to 78 h ahead, [hour, y, x], north first."""
     if not os.path.exists(CUR): return None
     with np.load(CUR) as f: z = {k: f[k] for k in f.files}
     t = z['time']; k = (t >= now.timestamp() - 6 * 3600) & (t <= now.timestamp() + 78 * 3600)
@@ -114,7 +126,7 @@ def hourly_current(now):
     o = {}
     for n in ('utotal', 'vtotal', 'utide', 'vtide'):
         a = z[n][k].astype(float); i = distance_transform_edt(~np.isfinite(a[0]), return_distances=True, return_indices=True); d, ix = i; b = a[:, ix[0], ix[1]]; b[:, d > 1.5] = np.nan      # one cell towards shore
-        o[n] = pack(b[:, ::-1].reshape(-1, a.shape[2]), .02, -4)
+        o.setdefault('grids', {})[n] = b[:, ::-1]
     h = (z['lon'][1] - z['lon'][0]) / 2; o.update(t=[int(x) for x in t[k]], ny=len(z['lat']), box=[z['lon'][0] - h, z['lat'][0] - h, z['lon'][-1] + h, z['lat'][-1] + h]); return o
 
 def newest(maps, lv=True):
@@ -129,7 +141,7 @@ def newest(maps, lv=True):
 def main():
     # S inside this function is the temperature map; S0 is the southern edge
     global LAND
-    now = dt.datetime.now(dt.timezone.utc); LAND, depth, coast, coast_km, cont, lim, break_km, reef_km, marks = static_layers()
+    now = dt.datetime.now(dt.timezone.utc); LAND, depth, coast_km, break_km, reef_km = static_layers(); os.makedirs(OUT, exist_ok=True)
     daily, by, ref6, st = run(now, LAND); days = sorted(daily)[-7:]
     chl = chl_days([now.date() - dt.timedelta(days=i) for i in range(8)][::-1])
     # --- sea level and current
@@ -140,7 +152,8 @@ def main():
     for p in sorted(glob.glob(HISTORY + '/*.npz')):
         d = utc(p[-12:-4], '%Y%m%d').date()
         if (now.date() - d).days > 91: continue
-        with np.load(p) as h: hist.append((d, np.where(h['sst'] > -9999, h['sst'] / 100., np.nan), str(h['src'])))
+        with np.load(p) as h: 
+            if h['sst'].shape == (NY, NX): hist.append((d, np.where(h['sst'] > -9999, h['sst'] / 100., np.nan).astype('f4'), str(h['src'])))
     G = [(d, front(T), np.isfinite(T), s) for d, T, s in hist]
     p90 = lambda s: np.nanmedian([np.nanpercentile(g, 90) for _, g, ok, q in G if q == s and ok.mean() > .4] or [np.nan])
     k = p90('merged') / p90('imos'); k = k if np.isfinite(k) else 1.6
@@ -178,14 +191,15 @@ def main():
         x = score[n].copy(); x[coast_km < .8] = np.nan; e = 0
         for kk in ('sst', 'chl', 'ssh', 'depth'): pass
         cf = conf(n, age); r = []
-        for i, j, v_ in sc.pick_spots(P, x, RES):
+        gy, gx = np.meshgrid(LAT, LON, indexing='ij'); zone = area(gy, gx)
+        for z_, (i, j, v_) in [(z_, q) for z_ in range(len(AREAS)) for q in sc.pick_spots(P, np.where(zone == z_, x, np.nan), RES)]:
             w = slice(max(i - 4, 0), i + 5), slice(max(j - 4, 0), j + 5); m = lambda a: float(np.nanmedian(a[w])) if np.isfinite(a[w]).any() else None
             parts = []
             for f, wt in sp['features'].items():
                 q = sig.get('reef' if f == 'structure' and n == 'kingfish' else f)
                 if q is not None and wt: parts.append((wt * (np.nanmax(q[w]) if np.isfinite(q[w]).any() else 0), 'close to islands and rocks' if f == 'structure' and n == 'kingfish' else names[f]))
             la, lo = ll(i, j)[::-1]; why = [t for v2, t in sorted(parts, reverse=True) if v2 > .05][:3]
-            r.append(dict(lat=la, lon=lo, score=round(v_), conf=round(float(np.nanmean(cf[w])), 2), where=where(la, lo), why=why, sst=m(S), chl=None if m(C) is None else 10 ** m(C), depth=m(depth), age=m(sage), held=[int(b7[i, j]), int(c7[i, j])], lab=int(lab[i, j]) if np.nanmax(np.nan_to_num(g[w])) >= BREAK else 0))
+            r.append(dict(area=z_, lat=la, lon=lo, score=round(v_), conf=round(float(np.nanmean(cf[w])), 2), where=where(la, lo), why=why, sst=m(S), chl=None if m(C) is None else 10 ** m(C), depth=m(depth), age=m(sage), held=[int(b7[i, j]), int(c7[i, j])], lab=int(lab[i, j]) if np.nanmax(np.nan_to_num(g[w])) >= BREAK else 0))
         spots[n] = dict(season=sp['season'][mon], spots=r)
     # --- write
     iso = lambda t: dt.datetime.fromtimestamp(t, dt.timezone.utc).isoformat()[:16] + 'Z' if np.isfinite(t) else None
@@ -193,15 +207,24 @@ def main():
     sea = ~LAND; cov = lambda a: round(float(np.isfinite(a[sea]).mean()), 2); allt = lambda a: float(np.nanmax(a)) if np.isfinite(a).any() else np.nan
     meta = dict(built=now.isoformat()[:16] + 'Z', box=[W, S0, E, N], nx=NX, ny=NY, d=D, days=[dict(d=f'{d:%Y-%m-%d}', sst=cov(daily[d][0]), chl=cov(chl[d][0]) if d in chl else 0, last=iso(allt(daily[d][1])), chlt=iso(allt(chl[d][1])) if d in chl else None, src=src(d), chlsrc=SEEN.get(d, []), fill=fill[d] is not None) for d in days],
         newest=dict(sst=iso(allt(SA)), chl=iso(allt(CA)), ssh=iso(gt.timestamp()), fill=None if fd is None else f'{fd:%Y-%m-%d}T09:00Z', sst24=round(float((sage[sea] < 1).mean()), 2), sst48=round(float((sage[sea] < 2).mean()), 2), sst72=round(float((sage[sea] < 3).mean()), 2), chl48=round(float((cage[sea] < 2).mean()), 2)), check={f'{a} {"night" if b else "day"}': dict(bias=q['bias'], noise=q['noise']) for (a, b), q in st.items() if q})
-    meta['tide'] = hourly_current(now) is not None; save('meta', meta); save('spots', spots); st8 = 4
-    save('now', dict(sst=pack(S, .01, 5), sstAge=pack(sage[::2, ::2], .02), chl=pack(C, .002, -3), chlAge=pack(cage[::2, ::2], .02), fill=None if fnow is None else pack(fnow[::2, ::2], .02, 5)))
+    hc = hourly_current(now); meta.update(tide=hc is not None, areas=AREAS, ck=CK, parts=[f'{i}_{j}' for i, j in PARTS if part(sea, i, j).mean() > .003]); save('spots', spots); st8 = 4
+    for f in glob.glob(OUT + '/*_*_*.json'): os.remove(f)
+    first = lambda sst, chl, fill: dict(sst=pack(coarse(sst.astype(float), 3), .02, 5), chl=None if chl is None else pack(coarse(chl, 3), .005, -3), fill=None if fill is None else pack(coarse(fill, 6), .05, 5))
+    def pieces(name, sst, chl, fill, **more):
+        for i, j in PARTS:
+            if f'{i}_{j}' in meta['parts']: save(f'{name}_{i}_{j}', dict(sst=pack(part(sst, i, j), .01, 5), chl=None if chl is None else pack(part(chl, i, j), .002, -3), fill=None if fill is None else pack(part(fill[::2, ::2], i, j, 2), .02, 5), **{k: pack(part(v, i, j, 2), q) for k, (v, q) in more.items()}))
+    save('now', dict(first(S, C, fnow), sstAge=pack(coarse(sage, 6), .05), chlAge=pack(coarse(cage, 6), .05)))
+    pieces('now', S, C, fnow, sstAge=(sage[::2, ::2], .02), chlAge=(cage[::2, ::2], .02), b7=(b7[::2, ::2].astype(float), 1), c7=(c7[::2, ::2].astype(float), 1))
     save('sea', dict(ssh=pack(ssh[::st8, ::st8], .001, -2), u=pack(u[::st8, ::st8], .005, -3), v=pack(v[::st8, ::st8], .005, -3)))
-    hc = hourly_current(now); save('tide', hc or {})
-    save('chart', marks); save('fixed', dict(coast=coast, contours=cont, limit=lim, depth=pack(np.where(LAND, np.nan, depth), 1), land=pack(np.where(LAND, 1., np.nan), 1)))
-    save('breaks', dict(now=lines(g, True), days={f'{d:%Y-%m-%d}': lines(H[d][0], False) for d in days}, t21=dict(now=iso_lines(S, 21), **{f'{d:%Y-%m-%d}': iso_lines(daily[d][0].astype(float), 21) for d in days}), c03=dict(now=iso_lines(C, np.log10(.3)), **{f'{d:%Y-%m-%d}': iso_lines(chl[d][0], np.log10(.3)) for d in days if d in chl})))
-    q = np.where((c90 >= 10) & sea, b90 / np.maximum(c90, 1), np.nan); save('hold', dict(share=pack(q[::2, ::2], .01), b7=pack(b7[::2, ::2].astype(float), 1), c7=pack(c7[::2, ::2].astype(float), 1), lab=pack(lab[::2, ::2].astype(float), 1)))
-    save('score', {n: pack(np.where(np.isfinite(x), x, np.nan)[::2, ::2], 1) for n, x in score.items()})
-    for d in days: save(f'd{d:%Y%m%d}', dict(sst=pack(daily[d][0], .01, 5), chl=pack(chl[d][0], .002, -3) if d in chl else None, fill=None if fill[d] is None else pack(fill[d][::2, ::2], .02, 5)))
+    save('breaks', dict(now=lines(g, True), t21=iso_lines(S, 21), c03=iso_lines(C, np.log10(.3))))
+    q = np.where((c90 >= 10) & sea, b90 / np.maximum(c90, 1), np.nan); save('hold', pack(q[::2, ::2], .01))
+    for d in days:
+        c = chl[d][0] if d in chl else None; n = f'd{d:%Y%m%d}'; save(n, dict(first(daily[d][0], c, fill[d]), breaks=lines(H[d][0], False), t21=iso_lines(daily[d][0].astype(float), 21), c03=[] if c is None else iso_lines(c, np.log10(.3)))); pieces(n, daily[d][0], c, fill[d])
+    if hc:
+        m = hc.pop('grids'); T_, h, w = m['utotal'].shape; xs, ys = [[round(n * i / 4) for i in range(5)] for n in (w, h)]; save('tide', dict(hc, nx=w, xs=xs, ys=ys))
+        for i in range(4):
+            for j in range(4): save(f'tide_{i}_{j}', {k: pack(a[:, ys[i]:ys[i + 1], xs[j]:xs[j + 1]].reshape(-1, xs[j + 1] - xs[j]), .02, -4) for k, a in m.items()})
+    save('meta', meta)          # last, so an open page never sees new times with old files
     print(json.dumps(meta['newest'])); print({n: [(s['where'], s['score'], s['conf'], s['why']) for s in v['spots'][:3]] for n, v in spots.items()})
 
 def conf(n, age):
